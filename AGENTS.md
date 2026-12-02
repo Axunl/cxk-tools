@@ -1582,6 +1582,12 @@ add_subdirectory(plugins/mytool)
   主动停止 / 自然退出记录退出码 / `since()` 游标语义；`FrpcText.h` 有 20+ 条断言用例，
   临时工程跑完即删（规则 2）。macOS / Linux 未实机验证，差异只在停止信号。
 
+## MySQL 并发导入（`plugins/mysqlimport`，插件内部）
+
+- `DumpPlan` 在后台按原始字节扫描 SQL，仅记录连续数据区间和表结构。分析与导入共用语句读取器，扫描只解析受支持的转储语句，不执行文件里的 `USE`、`DROP`、锁表和会话控制。
+- `ImportRunner` 通过 `QProcess` 调用本机 `mysql`，不引入 QtSql 驱动。多个客户端按表处理；每张表在暂存表核对行数后通过 `RENAME TABLE` 发布。保留目标同名对象是默认行为。确认替换仅授权分析时列出的同名表，执行前再次核查物理外键和触发器。
+- `MySqlImportTool` 的 `Session` 持有活动任务，面板关闭不取消任务。单次应用运行内重试只处理未完成项。导入事务与模式设置限于当前连接，导入的事件以禁用状态创建。改变此约定时同步 README 的「MySQL 并发导入」章节。
+
 ## 日志
 
 - 位置：`QStandardPaths::AppLocalDataLocation` 下的 `logs/app.log`（不可漫游目录，避免企业漫游配置同步日志）。
