@@ -1,6 +1,7 @@
 // 组装 MySQL 并发导入面板与后台任务。控件状态属于面板，活动任务可被不同面板查看。
 #include "MySqlImportTool.h"
 
+#include "ClientLocator.h"
 #include "ImportRunner.h"
 #include "LayoutMetrics.h"
 #include "ThemePalette.h"
@@ -22,7 +23,6 @@
 #include <QPushButton>
 #include <QSaveFile>
 #include <QSpinBox>
-#include <QStandardPaths>
 #include <QTableWidget>
 #include <QThread>
 #include <QTimer>
@@ -228,8 +228,8 @@ public:
         form->setVerticalSpacing(5);
         m_path = fileRow(form, 0, QStringLiteral("SQL 文件"), QStringLiteral("选择 MySQL 文本转储"), true);
         m_extra = fileRow(form, 1, QStringLiteral("补充 DDL"), QStringLiteral("可选，用于补齐分区边界或例程"), true);
-        m_client = fileRow(form, 2, QStringLiteral("MySQL 客户端"), QStringLiteral("从 PATH 查找 mysql，也可选择程序"), false);
-        m_client->setText(QStandardPaths::findExecutable(QStringLiteral("mysql")));
+        m_client = fileRow(form, 2, QStringLiteral("MySQL 客户端"), QStringLiteral("留空自动查找，也可手动选择程序"), false);
+        m_client->setText(resolveClient());
         form->setColumnStretch(1, 1);
         layout->addLayout(form);
 
@@ -370,6 +370,11 @@ private:
         if (path.isEmpty() || options.host.isEmpty() || options.schema.isEmpty() || options.user.isEmpty()) {
             QMessageBox::information(this, QStringLiteral("补全导入参数"), QStringLiteral("请选择 SQL 文件，并填写主机、数据库和用户。"));
             return;
+        }
+        // 清空后可重新自动查找。找到的路径交给 Session，分析、导入和重试使用同一个客户端。
+        if (options.client.isEmpty()) {
+            options.client = resolveClient();
+            m_client->setText(options.client);
         }
         const int updated = m_session.analyze(path, m_extra->text().trimmed(), std::move(options));
         if (updated >= 0) {

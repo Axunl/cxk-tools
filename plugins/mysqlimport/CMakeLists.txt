@@ -2,6 +2,7 @@
 find_package(Threads REQUIRED)
 xtools_add_plugin(mysqlimport SOURCES
     MySqlImportTool.cpp MySqlImportTool.h
+    ClientLocator.cpp ClientLocator.h
     DumpPlan.cpp DumpPlan.h
     ImportRunner.cpp ImportRunner.h
 )

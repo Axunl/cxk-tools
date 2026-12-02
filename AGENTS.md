@@ -1585,6 +1585,7 @@ add_subdirectory(plugins/mytool)
 ## MySQL 并发导入（`plugins/mysqlimport`，插件内部）
 
 - `DumpPlan` 在后台按原始字节扫描 SQL，仅记录连续数据区间和表结构。分析与导入共用语句读取器，扫描只解析受支持的转储语句，不执行文件里的 `USE`、`DROP`、锁表和会话控制。
+- `ClientLocator` 供面板与执行器共用，依次使用手填路径、PATH、Windows 服务的 `ImagePath` 和常见安装目录。服务名可自定义，允许服务端路径带引号、空格或省略扩展名。文件查找限于服务端同级目录和固定的安装位置。
 - `ImportRunner` 通过 `QProcess` 调用本机 `mysql`，不引入 QtSql 驱动。多个客户端按表处理；每张表在暂存表核对行数后通过 `RENAME TABLE` 发布。保留目标同名对象是默认行为。确认替换仅授权分析时列出的同名表，执行前再次核查物理外键和触发器。
 - `MySqlImportTool` 的 `Session` 持有活动任务，面板关闭不取消任务。单次应用运行内重试只处理未完成项。导入事务与模式设置限于当前连接，导入的事件以禁用状态创建。改变此约定时同步 README 的「MySQL 并发导入」章节。
 

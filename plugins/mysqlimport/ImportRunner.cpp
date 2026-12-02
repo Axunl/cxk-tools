@@ -1,12 +1,13 @@
 // 使用系统 mysql 客户端执行导入。进程启动、批量写入和数据库结果均在后台处理。
 #include "ImportRunner.h"
 
+#include "ClientLocator.h"
+
 #include <QDir>
 #include <QElapsedTimer>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
-#include <QStandardPaths>
 #include <QThread>
 #include <QUuid>
 #include <algorithm>
@@ -21,6 +22,7 @@ constexpr int SmallCommandMs = 45000;
 constexpr qsizetype PipeHighWater = 4 * 1024 * 1024;
 constexpr qsizetype OutputLimit = 8 * 1024 * 1024;
 const std::atomic_bool NeverCancel{false};
+const auto MissingClient = QStringLiteral("找不到 MySQL 客户端，请选择 mysql 程序");
 
 /// 子进程结果。输出只用于计数和目录标记，错误优先保留 MySQL 的错误码。
 struct Reply
@@ -38,10 +40,9 @@ public:
     Client(const Connection &connection, const std::atomic_bool &cancel)
         : m_cancel(cancel)
     {
-        QString program = connection.client;
-        if (program.isEmpty()) program = QStandardPaths::findExecutable(QStringLiteral("mysql"));
+        const QString program = resolveClient(connection.client);
         if (program.isEmpty()) {
-            m_error = QStringLiteral("找不到 MySQL 客户端，请选择 mysql 程序");
+            m_error = MissingClient;
             return;
         }
         if (cancel.load()) {
@@ -389,11 +390,15 @@ Catalog inspectDatabase(const Connection &connection, const std::atomic_bool &ca
     return catalog;
 }
 
-QString importDump(const Plan &plan, const Connection &connection, const QSet<QString> &replaceTables,
+QString importDump(const Plan &plan, const Connection &options, const QSet<QString> &replaceTables,
                    const QVector<Item> &previous, const std::atomic_bool &cancel, const ItemProgress &progress)
 {
     if (!plan.error.isEmpty()) return plan.error;
     if (!plan.dump.matches() || !plan.supplement.matches()) return QStringLiteral("SQL 文件发生变化，请重新分析");
+    // 整个导入共用一个已解析的程序路径，避免并发工作线程反复查询系统安装位置。
+    Connection connection = options;
+    connection.client = resolveClient(options.client);
+    if (connection.client.isEmpty()) return MissingClient;
     const auto catalog = inspectDatabase(connection, cancel);
     if (!catalog.error.isEmpty()) return catalog.error;
     QHash<QString,int> occurrences;
